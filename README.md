@@ -71,6 +71,8 @@ GitHub repository which is organized with the following structure:
   are .gitignored and are available with access to S3-compatible cloud
   storage or the raw data can be downloaded and processed.
 - `R/` contains functions used in this analysis.
+- `scripts/` Some “scratch” scripts used in model dev; keeping around
+  for now.
 - `secondary_analysis/` extra supplemental analysis run outside of the
   targets pipeline.
 - `documentation/` contains documentation:
