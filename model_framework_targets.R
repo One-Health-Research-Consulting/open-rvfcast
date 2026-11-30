@@ -913,7 +913,8 @@ model_evaluation_targets_purpose <- tar_plan(
   , hexed_outbreaks_path = hexed_outbreaks_path
   , forecast_horizon     = forecast_horizon
   , memo_root            = "reports/memos"
-  , render               = TRUE))
+  , render               = TRUE
+  , overwrite            = TRUE))
 
   )
 

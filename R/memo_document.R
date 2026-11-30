@@ -17,6 +17,7 @@
 #' @param headers Section headers, also used as the bold lead phrases of the summary bullets
 #' @param memo_root Folder of memo outputs
 #' @param render Render the memo after writing the inputs
+#' @param overwrite whether or not to write over an old memo for the same forecast date
 #' @return List: qmd (memo source), inputs (rds of memo inputs) and rendered (output path, or NA
 #'   when not rendered or rendering failed)
 #' @author Morgan Kain
@@ -31,13 +32,14 @@ build_memo_draft <- function(
   , hexed_outbreaks_path = "data/rvf_outbreaks_hexed.Rds"
   , forecast_horizon     = c(30, 60, 90, 120, 150)
   , headers              = list(
-      overall    = "Where risk is highest"
-    , relative   = "How unusual the risk is"
+      overall    = "Where is RVF outbreak risk highest for this period?"
+    , relative   = "How unusual is the predicted risk in medium- and high-risk regions?"
     , countries  = "Countries to watch"
     , expected   = "Predictions we expected"
     , unexpected = "Predictions that surprised us")
   , memo_root            = "reports/memos"
   , render               = TRUE
+  , overwrite            = TRUE
 ) {
 
   ## Bookkeeping/metadata
@@ -63,8 +65,10 @@ build_memo_draft <- function(
 
   ## Memo source from the template, written once (later runs only refresh inputs and figures)
   qmd_path <- file.path(memo_dir, paste0("memo_", forecast_date, ".qmd"))
-  if (!file.exists(qmd_path)) write_memo_from_template(template_path, qmd_path, inputs$meta, forecast_date)
-
+  if (!file.exists(qmd_path) || overwrite) {
+    write_memo_from_template(template_path, qmd_path, inputs$meta, forecast_date)
+  }
+  
   list(
     qmd      = qmd_path
   , inputs   = inputs_path

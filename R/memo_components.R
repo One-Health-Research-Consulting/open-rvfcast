@@ -153,8 +153,7 @@ build_memo_relative_map <- function(
   , region_hexes              = region_hexes
   , period_label              = memo_risk_map$period_label
   , history_start             = min(history$date)
-  , show_performance_low_risk = FALSE
-  )
+  , show_performance_low_risk = FALSE)
 
   ## Create path and save output
   fig_path <- file.path(memo_root, as.character(forecast_date), "figures", "relative_map.png")
@@ -526,9 +525,11 @@ plot_memo_relative_map <- function(
       fill      = ggplot2::guide_legend(order = 1, override.aes = list(colour = "grey40", linewidth = 0.2))
     , linewidth = ggplot2::guide_legend(order = 2, override.aes = list(fill = "white"), ncol = 1)) +
     ggplot2::labs(
-      title   = paste0("How unusual the risk is for ", period_label)
-    , caption = paste("Grey: low risk this period (not compared).",
-                      "No outline: too few past outbreaks to judge the model.")) +
+      title   = paste0("How unusual the predicted risk is for ", period_label)
+    , caption = paste("Grey: low risk this period (not compared)."
+                     , "\n"
+                     , "No outline: too few past outbreaks to judge the model."
+                     )) +
     memo_map_theme()
 
 }
