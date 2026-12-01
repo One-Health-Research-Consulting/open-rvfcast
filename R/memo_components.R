@@ -381,7 +381,7 @@ plot_memo_risk_map <- function(hex_classes, region_hexes, period_label
     , linewidth = ggplot2::guide_legend(order = 2, override.aes = list(fill = "white"), ncol = 1)) +
     ggplot2::labs(
       title    = paste("Rift Valley fever outbreak risk,", period_label)
-    , caption  = "No outline: too few past outbreaks to judge the model.") +
+    , caption  = "No outline: Model performance cannot be assessed due to too few past outbreaks.") +
     memo_map_theme()
 
 }
@@ -528,7 +528,7 @@ plot_memo_relative_map <- function(
       title   = paste0("How unusual the predicted risk is for ", period_label)
     , caption = paste("Grey: low risk this period (not compared)."
                      , "\n"
-                     , "No outline: too few past outbreaks to judge the model."
+                     , "No outline: Model performance cannot be assessed due to too few past outbreaks."
                      )) +
     memo_map_theme()
 
@@ -553,8 +553,9 @@ memo_reference_layers <- function(hexes_sf) {
 
   ## Only hexes where skill could be judged get an outline
   outline_labels <- c(
-    "Demonstrated skill" = "Model has anticipated past outbreaks here"
-  , "Low Forecast Skill" = "Model has had mixed results here")
+    "Demonstrated skill" = "Model has anticipated past outbreaks well"
+  , "Low Forecast Skill" = "Model has anticipated past outbreaks 
+with mixed results")
   outlined <- hexes_sf |>
     dplyr::filter(quality_class %in% names(outline_labels)) |>
     dplyr::mutate(track_record = factor(outline_labels[as.character(quality_class)], levels = outline_labels))
@@ -581,9 +582,10 @@ memo_map_theme <- function() {
     , plot.title        = ggplot2::element_text(face = "bold", margin = ggplot2::margin(b = 6))
     , plot.caption      = ggplot2::element_text(hjust = 0, colour = "grey30", size = 12)
     , legend.position   = "inside"
-    , legend.position.inside = c(0.01, 0.01)
+    , legend.position.inside = c(0.0, 0.0)
     , legend.justification   = c(0, 0)
-    , legend.key.size   = ggplot2::unit(0.65, "cm")
-    , plot.margin       = ggplot2::margin(8, 8, 8, 8))
+    , legend.key.size   = ggplot2::unit(0.6, "cm")
+    , legend.text = element_text(size = 9)
+    , plot.margin       = ggplot2::margin(6, 6, 6, 6))
 
 }
