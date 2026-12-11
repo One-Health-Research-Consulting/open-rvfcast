@@ -36,7 +36,9 @@ harvest_outer_fold_predictions <- function(
   create_data_directory(directory_path = out_dir)
 
   ## Identify this exact model (hyperparameters, base score and constraints) in the file name
-  model_tag <- substr(digest::digest(list(params, start_p, interaction_constraints)), 1, 8)
+  ## The training rows are part of the tag too, so a change in which rows a fold trains on
+   ## (e.g. fold_data(close_outcome_windows = TRUE)) never reuses an older harvest
+  model_tag <- substr(digest::digest(list(params, start_p, interaction_constraints, outer_fold_row$train_data[[1]])), 1, 8)
   save_filename <- file.path(out_dir, paste0(
     "outer_raw_outer_fold_", outer_fold_row$outer_fold_id, "_tune_index_", params$index,
     "_", model_tag, ".Rds"))

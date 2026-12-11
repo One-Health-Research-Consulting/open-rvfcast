@@ -33,7 +33,9 @@ fit_model <- function(final_hyper_set, full_data, train_data, test_data, thresho
 
   ## Tag file names with the constraints and calibration so a changed model never reuses
    ## saved fits from an older one (the tag goes last so downstream prefix matching still works)
-  fit_tag <- substr(digest::digest(list(interaction_constraints$tag, calibration)), 1, 8)
+  ## The block's training rows are part of the tag too, so a change in which rows it trains on
+   ## (e.g. fold_data(close_outcome_windows = TRUE), or new data in forecast mode) forces a refit
+  fit_tag <- substr(digest::digest(list(interaction_constraints$tag, calibration, full_data$train_data[[1]])), 1, 8)
 
   ## Set filenames
   save_filename <- paste(

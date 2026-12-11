@@ -280,15 +280,25 @@ model_tuning_targets_common <- tar_plan(
   ## get the baseline occurrence of outbreaks (in the full data)
 , tar_target(start_p, mean(splitted_data_fitting$train_data[[1]]$outbreak == 1))
 
-  ## Interaction constraints used each time a model is fit.
-   ## "isolated" is xgboost's default behavior (a listed covariate cant interact with 
-   ## *any* other covariate), which is not what we want here, we specifically want to
-   ## reduce some largely impactful interactions, which is why we use "free" 
-   ## which specifically constrains the covariates in the list to not interact with 
-   ## others in the list but allows interactions with all other covariates
+  ## Interaction constraints used each time a model is fit. Endless variety of
+   ## of options possible, four different reasonably sensible options programmed so
+   ## far, but a small adjustment to the function could be made for any number of
+   ## other options. After testing of these, "none" will be the default.
+   ## Options for argument unlisted_features:
+   ##  "none" - no constraints (the entire target is set to NULL regardless
+   ##           of what is given for groups; **groups ignored**); 
+   ##  "free" - each listed covariate in its own group and all other covariates 
+   ##           in one shared group. e.g., as listed, lat, lon and the immunity 
+   ##           lags cannot interact with ANY covariate and enter the model additively
+   ##  "pairwise_free" - the listed covariates cannot interact with each other, but 
+   ##                    each can interact with every unlisted covariate
+   ##  "static_single" - **groups ignored**; a tree path may combine any dynamic 
+   ##                    covariates with at most one static covariate
+   ##  "isolated"      - xgboost's default: **unlisted covariates** cannot interact
+   ##                    with anything
 , tar_target(interaction_constraints, define_interaction_constraints(
     groups            = list("lat", "lon", "anomaly_not_sero_360", "anomaly_not_sero_720")
-  , unlisted_features = "free"))
+  , unlisted_features = "none"))
 
   ## output directory for saved fits
 , tar_target(outer_folds_dir3, create_data_directory(

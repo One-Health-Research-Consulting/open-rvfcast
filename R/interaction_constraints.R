@@ -9,23 +9,45 @@
 #' @title define_interaction_constraints
 #'
 #' @param groups List of character vectors of predictor names. Each element is one group of
-#'   features allowed to interact with each other
-#' @param unlisted_features What happens to predictors not named in any group: "isolated"
-#'   (xgboost's own behaviour -- they cannot interact with anything, so with only one-name
-#'   groups the whole model is additive) or "free" (they are placed together in one extra
-#'   group, so they can interact with each other but not with the named features)
-#' @return List with groups, unlisted_features, and tag (a short digest used in cache file
-#'   names so results fitted under different constraints are never mixed up)
+#'   features allowed to interact with each other. Ignored for "none" and "static_single"
+#' @param unlisted_features The constraint mode, named for what happens to predictors not
+#'   named in any group (or cause what is listed in groups to be ignored):
+#'   "none" (default) -- no interaction constraints at all; returns NULL, which every fit
+#'     treats as an ordinary unconstrained fit.
+#'   "isolated" -- xgboost's own behaviour: unnamed predictors cannot interact with anything,
+#'     so with only one-name groups the whole model is additive.
+#'   "free" -- unnamed predictors are placed together in one extra group, so they can
+#'     interact with each other but not with the named features (with one-name groups the
+#'     named features enter purely additively).
+#'   "pairwise_free" -- every unnamed predictor is added to each group, so the named features
+#'     cannot interact with each other (across groups) but each can interact with every
+#'     unnamed predictor.
+#'   "static_single" -- groups is ignored; one group per static predictor holding that
+#'     predictor plus every dynamic one (see is_dynamic_predictor()), so a tree path can
+#'     combine any number of dynamic predictors with at most one static predictor.
+#' @return NULL for "none"; otherwise a list with groups, unlisted_features, and tag (a short
+#'   digest used in cache file names so results fitted under different constraints are never
+#'   mixed up)
 #' @author Morgan Kain
 #' @export
 
-define_interaction_constraints <- function(groups, unlisted_features = c("isolated", "free")) {
+define_interaction_constraints <- function(groups = NULL,
+                                           unlisted_features = c("none", "isolated", "free",
+                                                                 "pairwise_free", "static_single")) {
 
   unlisted_features <- match.arg(unlisted_features)
 
+  ## No constraints: NULL is what every fit treats as an unconstrained model
+  if (unlisted_features == "none") return(NULL)
+
+  ## static_single builds its groups from the predictors at fit time, so any groups given are dropped
+  if (unlisted_features == "static_single") groups <- list()
+
   ## Every group must be a character vector of predictor names
-  stopifnot(is.list(groups), length(groups) > 0,
-            all(vapply(groups, is.character, logical(1))))
+  if (unlisted_features != "static_single") {
+    stopifnot(is.list(groups), length(groups) > 0,
+              all(vapply(groups, is.character, logical(1))))
+  }
 
   list(
     groups            = groups
@@ -121,6 +143,14 @@ resolve_interaction_constraints <- function(predictor_names, interaction_constra
 
   if (is.null(interaction_constraints)) return(NULL)
 
+  ## static_single: one group per static predictor, each holding that predictor plus every
+   ## dynamic predictor (so at most one static predictor per tree path)
+  if (interaction_constraints$unlisted_features == "static_single") {
+    dynamic <- predictor_names[is_dynamic_predictor(predictor_names)]
+    static  <- base::setdiff(predictor_names, dynamic)
+    return(lapply(static, function(s) match(c(dynamic, s), predictor_names) - 1L))
+  }
+
   groups  <- interaction_constraints$groups
   missing <- setdiff(unlist(groups), predictor_names)
 
@@ -147,6 +177,31 @@ resolve_interaction_constraints <- function(predictor_names, interaction_constra
     if (length(rest)) positions <- c(positions, list(rest))
   }
 
+  ## "pairwise_free": every unnamed predictor joins each group, so named features from
+   ## different groups never share a path but each can interact with all unnamed predictors
+  if (interaction_constraints$unlisted_features == "pairwise_free") {
+    rest      <- base::setdiff(seq_along(predictor_names) - 1L, unlist(positions))
+    positions <- lapply(positions, function(g) c(g, rest))
+  }
+
   positions
 
 }
+
+
+##### Helpers ------------------------------------------------------------------------------
+
+#' Flag predictors that change with the base date (used by the "static_single" constraint)
+#'
+#' Dynamic predictors are the weather, NDVI and forecast anomalies, the immunity layer
+#' (all prefixed "anomaly_"), day of year and the forecast window; everything else
+#' (including lat and lon) is treated as static.
+#'
+#' @title is_dynamic_predictor
+#'
+#' @param nms Character vector of predictor names
+#' @return Logical vector, TRUE for dynamic predictors
+#' @author Morgan Kain
+#' @export
+
+is_dynamic_predictor <- function(nms) grepl("^anomaly_|^doy$|^forecast_interval", nms)

@@ -12,6 +12,11 @@
 #' @param step_size Over what period to expand the expanding window of temporal folds
 #' @param district_id_col What column from sf_districts to save for ID purposes of sub-regions. Must match what was used to build the data in rvf_data_processing_targets.R
 #' @param seed A seed
+#' @param close_outcome_windows If TRUE (for either "train_data" or "test_data"), 
+#'   a fold's -training- rows are restricted to rows whose forecast intervals have
+#'   ended by the fold's cut-off (end date). This is to prevent a given outbreak 
+#'   beign assigned within the training period and also in the test period, which
+#'   is a pretty bad leakage. This is likely on rows dated just before the cut-off.
 #' @return Tibble of folds
 #' @author Morgan Kain
 #' @export
@@ -20,10 +25,11 @@ fold_data <- function(
     data
   , type
   , sf_districts
-  , assess_time_chunk = 180
-  , step_size         = 90
-  , district_id_col   = "shapeName"
-  , seed              = 10001
+  , assess_time_chunk     = 180
+  , step_size             = 90
+  , district_id_col       = "shapeName"
+  , seed                  = 10001
+  , close_outcome_windows = TRUE
   , ...
   ) {
 
@@ -66,16 +72,22 @@ fold_data <- function(
     training  <- data |> filter(date <= train_end) |> pull(index)
     assessing <- data |> filter(date >= assess_start & date <= assess_end) |> pull(index)
 
+    ## Full training window (for the inner spatial folds), then drop rows whose outcome
+     ## window was still open at the cut-off from the rows used to predict the assess period
+    window_rows <- training
+    if (close_outcome_windows) training <- closed_outcome_rows(data, train_end)
+
     tibble(
       outer_fold_id = i
       , train_data    = training |> list()
       , assess_data   = assessing |> list()
+      , window_data   = window_rows |> list()
       , train_range   = paste(min(data$date), train_end)
       , assess_range  = paste(assess_start, assess_end)
     )
 
   })
-  
+
   outer_folds <- outer_folds |> mutate(type = "train_data", .before = 1)
 
   } else if (type == "test_data") {
@@ -100,16 +112,22 @@ fold_data <- function(
     training  <- data |> filter(date <= train_end) |> pull(index)
     assessing <- data |> filter(date >= assess_start & date <= assess_end) |> pull(index)
 
+    ## As for the outer training folds: keep the full window for the inner folds and train
+     ## the block's model only on rows whose outcome window had closed by the block start
+    window_rows <- training
+    if (close_outcome_windows) training <- closed_outcome_rows(data, train_end)
+
     tibble(
       outer_fold_id = i
       , train_data    = training |> list()
       , assess_data   = assessing |> list()
+      , window_data   = window_rows |> list()
       , train_range   = paste(min(data$date), train_end)
       , assess_range  = paste(assess_start, assess_end)
     )
 
   })
-  
+
   outer_folds <- outer_folds |> mutate(type = "test_data", .before = 1)
 
   ## forecast
@@ -134,9 +152,11 @@ fold_data <- function(
       outer_fold_id = 1
     , train_data    = training |> list()
     , assess_data   = assessing |> list()
+      ## Forecasting already trains only on closed outcome windows (150-day gap above)
+    , window_data   = training |> list()
     , train_range   = paste(min(data$date), train_end)
     , assess_range  = paste(assess_start, assess_end)
-    ) |> 
+    ) |>
       mutate(type = "forecasting", .before = 1)
   
   }
@@ -159,7 +179,7 @@ fold_data <- function(
 
     tdat <- data |>
     filter(index %in% (
-        outer_folds[i, ] |> pull(train_data) |> unlist()
+        outer_folds[i, ] |> pull(window_data) |> unlist()
         )) |>
       left_join(coords.sorted, by = c("shapeName")) |>
       relocate(cluster, .after = index)
@@ -167,6 +187,9 @@ fold_data <- function(
     outer_folds[i, ]$inner_folds <- tdat |> dplyr::select(index, cluster) |> list()
 
   }
+
+  ## The full window is only needed to build the inner folds
+  outer_folds <- outer_folds |> dplyr::select(-window_data)
 
   outer_folds
   
@@ -262,4 +285,14 @@ build_all_inner_folds <- function(folded_data) {
 
  all_inner_folds
 
+}
+
+##### Helpers ----------------------------------------------------------------
+
+## Row indices whose outcome window had fully closed by `cutoff`: date + end of 
+ ## the row's forecast window (30, 60, ..., 150 days) on or before the cut-off.
+ ## See further notes about the argument close_outcome_windows in the main function. 
+closed_outcome_rows <- function(data, cutoff) {
+  window_end <- as.numeric(as.character(data$forecast_interval))
+  data$index[data$date + window_end <= cutoff]
 }
