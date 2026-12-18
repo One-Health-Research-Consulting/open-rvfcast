@@ -7,7 +7,7 @@
 #'                     which forecasts are made) by window, calibration curves, rank-based
 #'                     alerts, threshold tables, probability summaries, densities and maps
 #'  - rare_event:      rare-event verification (information gain, CORP, N-test, Molchan,
-#'                     economic value, Murphy, block-bootstrap CIs) against flat and a
+#'                     EDI/SEDI, block-bootstrap CIs) against flat and a
 #'                     historical hex -by- calendar-month reference rate
 #'  - outbreak:        outbreak-focused skill (evaluation from the perspective of the oubtreak
 #'                     date) with hex outbreak episodes as the unit

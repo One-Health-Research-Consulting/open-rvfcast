@@ -84,11 +84,6 @@ write_performance_report <- function(results, out_dir) {
     add("**Molchan diagram and area skill.** ASS_tau_0.05 is the area under the hit-rate curve when up to 5% of space-time is alarmed (random = 0.025). The reference-weighted version asks whether the model ranks better than the reference.", ""
       , report_md_table(re$molchan |> dplyr::select(eval_set, forecast_interval, model, ASS_full, ASS_tau_0.05, recall_at_1pct, recall_at_5pct, ASS_full_ref_weighted)), "")
     fig("rare_event__molchan_zoom", "Molchan diagram (zoomed)")
-    add("**Decision value.** Relative economic value is the share of the possible saving (vs acting on climatology) achieved across cost/loss ratios; the Murphy diagram checks whether the model is better at every decision threshold.", ""
-      , report_md_table(re$economic_value |> dplyr::select(eval_set, forecast_interval, model, peak_V_envelope, alpha_at_peak, alpha_min_useful, alpha_max_useful, peak_V_face_value)), ""
-      , report_md_table(re$murphy_dominance), "")
-    fig("rare_event__economic_value", "Relative economic value")
-    fig("rare_event__murphy", "Murphy diagram")
     if (!is.null(re$bootstrap_ci) && nrow(re$bootstrap_ci)) {
       add("**Space-time block-bootstrap 95% intervals** (5-degree tiles x calendar years).", "", report_md_table(re$bootstrap_ci), "")
     }
